@@ -193,19 +193,28 @@
   var RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var paused = false;
   var DUR = 7.9167, FADE = 0.45, active = A, next = B, swapping = false;
+  function tryPlay(v) { var pr = v.play(); if (pr) pr.catch(function(){}); }
+  function doSwap() {
+    swapping = true;
+    try { next.currentTime = 0; } catch (e) {}
+    tryPlay(next);
+    gsap.to(active, { opacity: 0, duration: FADE, ease: 'sine.inOut' });
+    gsap.to(next, { opacity: 1, duration: FADE, ease: 'sine.inOut', onComplete: function () {
+      var old = active; active = next; next = old; swapping = false;
+      try { next.pause(); next.currentTime = 0; } catch (e) {}
+      tryPlay(active);
+    }});
+  }
   function tick() {
-    if (!swapping && !paused && !RM && active.duration && active.currentTime > DUR - FADE) {
-      swapping = true;
-      next.currentTime = 0;
-      var pr = next.play(); if (pr) pr.catch(function(){});
-      gsap.to(active, { opacity: 0, duration: FADE, ease: 'sine.inOut' });
-      gsap.to(next, { opacity: 1, duration: FADE, ease: 'sine.inOut', onComplete: function () {
-        var old = active; active = next; next = old; swapping = false;
-        try { next.pause(); } catch (e) {}
-      }});
+    if (!paused && !RM && !swapping && active.duration) {
+      if (active.ended || active.currentTime > DUR - FADE) doSwap();
+      else if (active.paused && active.readyState >= 2) tryPlay(active);
     }
     requestAnimationFrame(tick);
   }
+  window.addEventListener('pointerdown', function () {
+    if (!paused && !RM && active.paused) tryPlay(active);
+  }, { passive: true });
   document.querySelectorAll('.pauseBtn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       paused = !paused;
