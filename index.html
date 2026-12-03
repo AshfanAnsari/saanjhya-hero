@@ -185,45 +185,26 @@
   var slot = document.querySelector(desktop ? '.deskStage .girlSlot' : '.phoneStage .girlSlot');
   var box = document.createElement('div');
   box.className = 'girlBox';
-  box.innerHTML = '<video class="vA" muted playsinline autoplay preload="auto" src="girl.webm"></video>' +
-                  '<video class="vB" muted playsinline preload="auto" src="girl.webm"></video>';
+  box.innerHTML = '<video class="vA" muted playsinline autoplay preload="auto" src="girl.webm"></video>';
   slot.replaceWith(box);
 
-  var A = box.querySelector('.vA'), B = box.querySelector('.vB');
+  var A = box.querySelector('.vA');
   var RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var paused = false;
-  var DUR = 7.9167, FADE = 0.45, active = A, next = B, swapping = false;
-  function tryPlay(v) { var pr = v.play(); if (pr) pr.catch(function(){}); }
-  function doSwap() {
-    swapping = true;
-    try { next.currentTime = 0; } catch (e) {}
-    tryPlay(next);
-    gsap.to(active, { opacity: 0, duration: FADE, ease: 'sine.inOut' });
-    gsap.to(next, { opacity: 1, duration: FADE, ease: 'sine.inOut', onComplete: function () {
-      var old = active; active = next; next = old; swapping = false;
-      try { next.pause(); next.currentTime = 0; } catch (e) {}
-      tryPlay(active);
-    }});
+  function setBtn(txt, label) {
+    document.querySelectorAll('.pauseBtn').forEach(function (b) {
+      b.textContent = txt;
+      b.setAttribute('aria-label', label);
+    });
   }
-  function tick() {
-    if (!paused && !RM && !swapping && active.duration) {
-      if (active.ended || active.currentTime > DUR - FADE) doSwap();
-      else if (active.paused && active.readyState >= 2) tryPlay(active);
-    }
-    requestAnimationFrame(tick);
-  }
-  window.addEventListener('pointerdown', function () {
-    if (!paused && !RM && active.paused) tryPlay(active);
-  }, { passive: true });
+  function tryPlay() { var pr = A.play(); if (pr) pr.catch(function(){}); }
+  /* Play ONCE, then hold the final frame (user order, 2026-12-03). The button
+     pauses/resumes mid-play and becomes a replay button once she stops. */
+  A.addEventListener('ended', function () { setBtn('↻', 'Play the film again'); });
   document.querySelectorAll('.pauseBtn').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      paused = !paused;
-      if (paused) { A.pause(); B.pause(); }
-      else { var pr = active.play(); if (pr) pr.catch(function(){}); }
-      document.querySelectorAll('.pauseBtn').forEach(function (b) {
-        b.textContent = paused ? '▶' : '❚❚';
-        b.setAttribute('aria-label', paused ? 'Play the film' : 'Pause the film');
-      });
+      if (A.ended) { try { A.currentTime = 0; } catch (e) {} tryPlay(); setBtn('❚❚', 'Pause the film'); }
+      else if (A.paused) { tryPlay(); setBtn('❚❚', 'Pause the film'); }
+      else { A.pause(); setBtn('▶', 'Play the film'); }
     });
   });
   A.addEventListener('loadeddata', function () {
@@ -231,9 +212,8 @@
       var c = document.createElement('canvas'); c.width = 60; c.height = 108;
       var x = c.getContext('2d', { willReadFrequently: true });
       x.drawImage(A, 0, 0, 60, 108);
-      if (x.getImageData(2, 2, 1, 1).data[3] > 12) { A.src = 'girl-baked.mp4'; B.src = 'girl-baked.mp4'; }
+      if (x.getImageData(2, 2, 1, 1).data[3] > 12) { A.src = 'girl-baked.mp4'; }
     } catch (e) {}
-    requestAnimationFrame(tick);
   }, { once: true });
 
   if (!RM) {
